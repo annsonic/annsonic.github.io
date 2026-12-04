@@ -1,0 +1,584 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=2">
+<meta name="theme-color" content="#222">
+<meta name="generator" content="Hexo 8.1.2">
+  <link rel="apple-touch-icon" sizes="180x180" href="/images/apple-touch-icon-next.png">
+  <link rel="icon" type="image/png" sizes="32x32" href="/images/favicon-32x32-next.png">
+  <link rel="icon" type="image/png" sizes="16x16" href="/images/favicon-16x16-next.png">
+  <link rel="mask-icon" href="/images/logo.svg" color="#222">
+
+<link rel="stylesheet" href="/css/main.css">
+
+
+<link rel="stylesheet" href="/lib/font-awesome/css/all.min.css">
+
+<script id="hexo-configurations">
+    var NexT = window.NexT || {};
+    var CONFIG = {"hostname":"annsonic.github.io","root":"/","scheme":"Muse","version":"7.8.0","exturl":false,"sidebar":{"position":"left","display":"post","padding":18,"offset":12,"onmobile":false},"copycode":{"enable":false,"show_result":false,"style":null},"back2top":{"enable":true,"sidebar":false,"scrollpercent":false},"bookmark":{"enable":false,"color":"#222","save":"auto"},"fancybox":false,"mediumzoom":false,"lazyload":false,"pangu":false,"comments":{"style":"tabs","active":null,"storage":true,"lazyload":false,"nav":null},"algolia":{"hits":{"per_page":10},"labels":{"input_placeholder":"Search for Posts","hits_empty":"We didn't find any results for the search: ${query}","hits_stats":"${hits} results found in ${time} ms"}},"localsearch":{"enable":false,"trigger":"auto","top_n_per_article":1,"unescape":false,"preload":false},"motion":{"enable":true,"async":false,"transition":{"post_block":"fadeIn","post_header":"slideDownIn","post_body":"slideDownIn","coll_header":"slideLeftIn","sidebar":"slideUpIn"}}};
+  </script>
+
+  <meta name="description" content="AI 說 UR5e 機械手臂常見搭配 Robotiq 2F-85 夾爪，Universal Robots 套件中的 UR5e 沒有安裝夾爪，所以我們需要加工 SDF、control.yaml 和 xacro 檔案，讓 RViz 和 Gazebo 顯示手臂裝上夾爪的樣子，而下一篇筆記則是練習加工 MoveIt 的設定。">
+<meta property="og:type" content="article">
+<meta property="og:title" content="MoveIt Gripper">
+<meta property="og:url" content="https://annsonic.github.io/2026/11/22/MoveIt-Gripper/index.html">
+<meta property="og:site_name" content="Ann&#39;s Note">
+<meta property="og:description" content="AI 說 UR5e 機械手臂常見搭配 Robotiq 2F-85 夾爪，Universal Robots 套件中的 UR5e 沒有安裝夾爪，所以我們需要加工 SDF、control.yaml 和 xacro 檔案，讓 RViz 和 Gazebo 顯示手臂裝上夾爪的樣子，而下一篇筆記則是練習加工 MoveIt 的設定。">
+<meta property="og:locale" content="zh_TW">
+<meta property="og:image" content="https://annsonic.github.io/2026/11/22/MoveIt-Gripper/parameter.png">
+<meta property="og:image" content="https://annsonic.github.io/2026/11/22/MoveIt-Gripper/for_testing_moveit.png">
+<meta property="og:image" content="https://annsonic.github.io/2026/11/22/MoveIt-Gripper/arm_with_gripper.png">
+<meta property="article:published_time" content="2026-11-22T08:45:11.000Z">
+<meta property="article:modified_time" content="2026-12-04T13:44:37.498Z">
+<meta property="article:author" content="Ann">
+<meta property="article:tag" content="Gazebo">
+<meta property="article:tag" content="MoveIt">
+<meta property="article:tag" content="RViz">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:image" content="https://annsonic.github.io/2026/11/22/MoveIt-Gripper/parameter.png">
+
+<link rel="canonical" href="https://annsonic.github.io/2026/11/22/MoveIt-Gripper/">
+
+
+<script id="page-configurations">
+  // https://hexo.io/docs/variables.html
+  CONFIG.page = {
+    sidebar: "",
+    isHome : false,
+    isPost : true,
+    lang   : 'zh-TW'
+  };
+</script>
+
+  <title>MoveIt Gripper | Ann's Note</title>
+  
+
+
+
+
+
+
+  <noscript>
+  <style>
+  .use-motion .brand,
+  .use-motion .menu-item,
+  .sidebar-inner,
+  .use-motion .post-block,
+  .use-motion .pagination,
+  .use-motion .comments,
+  .use-motion .post-header,
+  .use-motion .post-body,
+  .use-motion .collection-header { opacity: initial; }
+
+  .use-motion .site-title,
+  .use-motion .site-subtitle {
+    opacity: initial;
+    top: initial;
+  }
+
+  .use-motion .logo-line-before i { left: initial; }
+  .use-motion .logo-line-after i { right: initial; }
+  </style>
+</noscript>
+
+</head>
+
+<body itemscope itemtype="http://schema.org/WebPage">
+  <div class="container use-motion">
+    <div class="headband"></div>
+
+    <header class="header" itemscope itemtype="http://schema.org/WPHeader">
+      <div class="header-inner"><div class="site-brand-container">
+  <div class="site-nav-toggle">
+    <div class="toggle" aria-label="切換導航欄">
+      <span class="toggle-line toggle-line-first"></span>
+      <span class="toggle-line toggle-line-middle"></span>
+      <span class="toggle-line toggle-line-last"></span>
+    </div>
+  </div>
+
+  <div class="site-meta">
+
+    <a href="/" class="brand" rel="start">
+      <span class="logo-line-before"><i></i></span>
+      <h1 class="site-title">Ann's Note</h1>
+      <span class="logo-line-after"><i></i></span>
+    </a>
+  </div>
+
+  <div class="site-nav-right">
+    <div class="toggle popup-trigger">
+    </div>
+  </div>
+</div>
+
+
+
+
+<nav class="site-nav">
+  <ul id="menu" class="main-menu menu">
+        <li class="menu-item menu-item-home">
+
+    <a href="/" rel="section"><i class="fa fa-home fa-fw"></i>首頁</a>
+
+  </li>
+        <li class="menu-item menu-item-archives">
+
+    <a href="/archives/" rel="section"><i class="fa fa-archive fa-fw"></i>歸檔</a>
+
+  </li>
+  </ul>
+</nav>
+
+
+
+
+</div>
+    </header>
+
+    
+  <div class="back-to-top">
+    <i class="fa fa-arrow-up"></i>
+    <span>0%</span>
+  </div>
+
+
+    <main class="main">
+      <div class="main-inner">
+        <div class="content-wrap">
+          
+
+          <div class="content post posts-expand">
+            
+
+    
+  
+  
+  <article itemscope itemtype="http://schema.org/Article" class="post-block" lang="zh-TW">
+    <link itemprop="mainEntityOfPage" href="https://annsonic.github.io/2026/11/22/MoveIt-Gripper/">
+
+    <span hidden itemprop="author" itemscope itemtype="http://schema.org/Person">
+      <meta itemprop="image" content="/images/avatar.gif">
+      <meta itemprop="name" content="Ann">
+      <meta itemprop="description" content="">
+    </span>
+
+    <span hidden itemprop="publisher" itemscope itemtype="http://schema.org/Organization">
+      <meta itemprop="name" content="Ann's Note">
+    </span>
+      <header class="post-header">
+        <h1 class="post-title" itemprop="name headline">
+          MoveIt Gripper
+        </h1>
+
+        <div class="post-meta">
+            <span class="post-meta-item">
+              <span class="post-meta-item-icon">
+                <i class="far fa-calendar"></i>
+              </span>
+              <span class="post-meta-item-text">發表於</span>
+
+              <time title="創建時間：2026-11-22 16:45:11" itemprop="dateCreated datePublished" datetime="2026-11-22T16:45:11+08:00">2026-11-22</time>
+            </span>
+              <span class="post-meta-item">
+                <span class="post-meta-item-icon">
+                  <i class="far fa-calendar-check"></i>
+                </span>
+                <span class="post-meta-item-text">更新於</span>
+                <time title="修改時間：2026-12-04 21:44:37" itemprop="dateModified" datetime="2026-12-04T21:44:37+08:00">2026-12-04</time>
+              </span>
+            <span class="post-meta-item">
+              <span class="post-meta-item-icon">
+                <i class="far fa-folder"></i>
+              </span>
+              <span class="post-meta-item-text">分類於</span>
+                <span itemprop="about" itemscope itemtype="http://schema.org/Thing">
+                  <a href="/categories/simulation-%E7%AD%86%E8%A8%98/" itemprop="url" rel="index"><span itemprop="name">simulation 筆記</span></a>
+                </span>
+            </span>
+
+          
+
+        </div>
+      </header>
+
+    
+    
+    
+    <div class="post-body" itemprop="articleBody">
+
+      
+        <p>AI 說 UR5e 機械手臂常見搭配 Robotiq 2F-85 夾爪，<br>Universal Robots 套件中的 UR5e 沒有安裝夾爪，<br>所以我們需要加工 SDF、control.yaml 和 xacro 檔案，<br>讓 RViz 和 Gazebo 顯示手臂裝上夾爪的樣子，<br>而下一篇筆記則是練習加工 MoveIt 的設定。</p>
+<span id="more"></span>
+
+<h3 id="環境"><a href="#環境" class="headerlink" title="環境"></a>環境</h3><ul>
+<li>作業系統 Ubuntu 24.04</li>
+<li>ROS2 Kilted</li>
+<li>Gazebo Ionic</li>
+<li>Universal Robots 驅動與模擬套件</li>
+</ul>
+<h3 id="資料夾規劃"><a href="#資料夾規劃" class="headerlink" title="資料夾規劃"></a>資料夾規劃</h3><figure class="highlight plaintext"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br><span class="line">26</span><br><span class="line">27</span><br><span class="line">28</span><br><span class="line">29</span><br><span class="line">30</span><br><span class="line">31</span><br><span class="line">32</span><br><span class="line">33</span><br><span class="line">34</span><br><span class="line">35</span><br><span class="line">36</span><br></pre></td><td class="code"><pre><span class="line">arm_ws/src/ros2_robotiq_gripper/</span><br><span class="line">├── robotiq_controllers</span><br><span class="line">└── robotiq_description</span><br><span class="line">    ├── config</span><br><span class="line">    │   └── robotiq_controllers.yaml</span><br><span class="line">    ├── launch</span><br><span class="line">    │   ├── robotiq_control.launch.py</span><br><span class="line">    │   └── view_gripper.launch.py</span><br><span class="line">    ├── meshes</span><br><span class="line">    ├── rviz</span><br><span class="line">    │   └── view_urdf.rviz</span><br><span class="line">    └── urdf</span><br><span class="line">        ├── 2f_140.ros2_control.xacro</span><br><span class="line">        ├── 2f_85.ros2_control.xacro</span><br><span class="line">        ├── robotiq_2f_140_gripper.urdf.xacro</span><br><span class="line">        ├── robotiq_2f_140_macro.urdf.xacro</span><br><span class="line">        ├── robotiq_2f_140.xacro</span><br><span class="line">        ├── robotiq_2f_85_gripper.urdf.xacro</span><br><span class="line">        ├── robotiq_2f_85_macro.urdf.xacro</span><br><span class="line">        └── ur_to_robotiq_adapter.urdf.xacro</span><br><span class="line"></span><br><span class="line"></span><br><span class="line">arm_ws/src/ur5e_gripper_description/</span><br><span class="line">├── CMakeLists.txt</span><br><span class="line">├── config</span><br><span class="line">│   └── ur_controllers.yaml</span><br><span class="line">├── include</span><br><span class="line">│   └── ur5e_gripper_description</span><br><span class="line">├── launch</span><br><span class="line">│   └── ur5e_gripper_sim.launch.py</span><br><span class="line">├── package.xml</span><br><span class="line">├── src</span><br><span class="line">└── urdf</span><br><span class="line">    ├── empty.sdf</span><br><span class="line">    ├── ur_gz.ros2_control.xacro</span><br><span class="line">    └── ur_gz.urdf.xacro</span><br></pre></td></tr></table></figure>
+
+<h3 id="準備夾爪"><a href="#準備夾爪" class="headerlink" title="準備夾爪"></a>準備夾爪</h3><ul>
+<li><p>複製夾爪專案</p>
+<p>官方版 <code>robotiq/robotiq-ros</code> 專案是取自 PickNik 版，不過 controllers action 型別是 <code>control_msgs/action/ParallelGripperCommand</code>，不是 ROS 官方的 <code>parallel_gripper_action_controller</code>，所以我選擇 PickNik 版專案。<br>因為 xacro 內有多處 <code>package://robotiq_description/meshes/...</code> 語法來讀取夾爪的網格檔案，<br>所以複製整個專案、避免破壞檔案路徑。</p>
+<p>執行 <code>arm_ws/src$ git clone https://github.com/PickNikRobotics/ros2_robotiq_gripper.git</code></p>
+<p>這個專案當中的這兩個資料夾是我做模擬需要的：</p>
+<ul>
+<li>robotiq_description</li>
+<li>robotiq_controllers</li>
+</ul>
+</li>
+<li><p>下載和安裝夾爪套件</p>
+<figure class="highlight plaintext"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br></pre></td><td class="code"><pre><span class="line">$ cd ~/arm_ws</span><br><span class="line"></span><br><span class="line">arm_ws$ rosdep install --from-paths src/ros2_robotiq_gripper/robotiq_description src/ros2_robotiq_gripper/robotiq_controllers --ignore-src -r -y</span><br><span class="line"></span><br><span class="line">arm_ws$ colcon build --symlink-install --packages-select robotiq_description robotiq_controllers</span><br><span class="line"></span><br><span class="line">arm_ws$ source install/setup.bash</span><br></pre></td></tr></table></figure>
+</li>
+<li><p>驗證夾爪套件</p>
+<ul>
+<li><p>用 joint_state_publisher_gui 拉滑桿，確認夾爪在 RViz 會開合。</p>
+<p>執行 <code>arm_ws$ ros2 launch robotiq_description view_gripper.launch.py</code></p>
+<p>會出現 RViz 和滑桿小視窗。</p>
+<p><img src="/2026/11/22/MoveIt-Gripper/parameter.png" alt="夾爪和滑桿小視窗"></p>
+</li>
+<li><p>MoveIt 可以控制夾爪（fake hardware，因為我沒有實體的夾爪）</p>
+<ul>
+<li><p>需要修改</p>
+<ul>
+<li><code>robotiq_description/launch/robotiq_control.launch.py</code>，將第 86 行 <code>use_fake_hardware:=false</code> 改成 <code>use_fake_hardware:=true</code></li>
+<li>執行 <code>ros2 launch robotiq_description robotiq_control.launch.py</code> 遇到錯誤<ul>
+<li><p><a target="_blank" rel="noopener" href="https://github.com/PickNikRobotics/ros2_robotiq_gripper/issues/114">command interface ‘robotiq_85_left_knuckle_joint&#x2F;effort’ is not available</a> 錯誤</p>
+<p>目前的解法是註解 <code>robotiq_description/config/robotiq_controllers.yaml</code> 第 17、18 、21、22行</p>
+<figure class="highlight plaintext"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br></pre></td><td class="code"><pre><span class="line"># max_effort_interface: &quot;robotiq_85_left_knuckle_joint/effort&quot;</span><br><span class="line"># max_effort: 50.0   # TODO tune</span><br><span class="line"># max_velocity_interface: &quot;robotiq_85_left_knuckle_joint/velocity&quot;</span><br><span class="line"># max_velocity: 0.5    # TODO tune</span><br></pre></td></tr></table></figure></li>
+</ul>
+</li>
+</ul>
+</li>
+<li><p>終端機 A 執行 <code>arm_ws$ ros2 launch robotiq_description robotiq_control.launch.py</code></p>
+</li>
+<li><p>終端機 B 執行 <code>arm_ws$ ros2 run rviz2 rviz2</code></p>
+<ul>
+<li><p>設定 RViz</p>
+<ul>
+<li>左上 Global Options 的 Fixed Frame 要選 world</li>
+<li>按 Add，選上方的 By display type 分頁</li>
+<li>選 RobotModel，按 OK</li>
+<li>在左側 Displays 面板展開 RobotModel，找到 Description Source 和 Description Topic</li>
+<li>把 Description Source 設成 Topic</li>
+<li>把 Description Topic 設成 &#x2F;robot_description。如果下拉選單是空的,直接手動輸入。</li>
+<li>展開 Description Topic 底下的選項，把 Durability Policy 設成 Transient Local。</li>
+</ul>
+<p><img src="/2026/11/22/MoveIt-Gripper/for_testing_moveit.png" alt="RViz setting"></p>
+</li>
+</ul>
+</li>
+<li><p>終端機 C 執行</p>
+<ul>
+<li><p><code>arm_ws$ ros2 topic echo /joint_states --once --field position</code></p>
+<ul>
+<li>印出夾爪的姿勢 <code>array(&#39;d&#39;, [0.0, 0.0, 0.0, 0.0, 0.0, 0.0])</code></li>
+<li>六個值＝六個關節，主動關節只有 robotiq_85_left_knuckle_joint，其餘 5 個是被動關節</li>
+</ul>
+</li>
+<li><p><code>arm_ws$ ros2 action send_goal /robotiq_gripper_controller/gripper_cmd control_msgs/action/ParallelGripperCommand &quot;{command: {name: [&#39;robotiq_85_left_knuckle_joint&#39;], position: [0.7929]}}&quot;</code> 夾爪閉合</p>
+<p>終端機印出</p>
+<figure class="highlight plaintext"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br><span class="line">26</span><br><span class="line">27</span><br><span class="line">28</span><br><span class="line">29</span><br><span class="line">30</span><br><span class="line">31</span><br><span class="line">32</span><br><span class="line">33</span><br><span class="line">34</span><br><span class="line">35</span><br></pre></td><td class="code"><pre><span class="line">Waiting for an action server to become available...</span><br><span class="line">Sending goal:</span><br><span class="line">     command:</span><br><span class="line">  header:</span><br><span class="line">    stamp:</span><br><span class="line">      sec: 0</span><br><span class="line">      nanosec: 0</span><br><span class="line">    frame_id: &#x27;&#x27;</span><br><span class="line">  name:</span><br><span class="line">  - robotiq_85_left_knuckle_joint</span><br><span class="line">  position:</span><br><span class="line">  - 0.7929</span><br><span class="line">  velocity: []</span><br><span class="line">  effort: []</span><br><span class="line"></span><br><span class="line">Goal accepted with ID: fc688d4b228e41539646939cc897bf12</span><br><span class="line"></span><br><span class="line"></span><br><span class="line">Result:</span><br><span class="line">    state:</span><br><span class="line">  header:</span><br><span class="line">    stamp:</span><br><span class="line">      sec: 0</span><br><span class="line">      nanosec: 0</span><br><span class="line">    frame_id: &#x27;&#x27;</span><br><span class="line">  name: []</span><br><span class="line">  position:</span><br><span class="line">  - 0.025000000000000015</span><br><span class="line">  velocity: []</span><br><span class="line">  effort:</span><br><span class="line">  - 0.0</span><br><span class="line">stalled: true</span><br><span class="line">reached_goal: false</span><br><span class="line"></span><br><span class="line">Goal finished with status: SUCCEEDED</span><br></pre></td></tr></table></figure>
+
+<p>同時在 RViz 會看到夾爪閉合。</p>
+</li>
+<li><p>夾爪靜止後，再次 <code>arm_ws$ ros2 topic echo /joint_states --once --field position</code> </p>
+<ul>
+<li>印出夾爪的姿勢 <code>array(&#39;d&#39;, [-0.7929, 0.7929, 0.7929, 0.7929, -0.7929, -0.7929])</code>，是剛才 send_goal 目標位置</li>
+<li>joint_states 等於 send_goal 目標只在 fake hardware(沒有摩擦力) 下成立，不適用於真機</li>
+</ul>
+</li>
+</ul>
+</li>
+</ul>
+</li>
+</ul>
+</li>
+</ul>
+<h3 id="給機械手臂接上夾爪-Xacro-端、controller-端"><a href="#給機械手臂接上夾爪-Xacro-端、controller-端" class="headerlink" title="給機械手臂接上夾爪(Xacro 端、controller 端)"></a>給機械手臂接上夾爪(Xacro 端、controller 端)</h3><ul>
+<li><p>建立專案</p>
+<p>我命名這個專案叫 ur5e_gripper_description</p>
+<figure class="highlight plaintext"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br></pre></td><td class="code"><pre><span class="line">arm_ws/src$ ros2 pkg create --build-type ament_cmake ur5e_gripper_description</span><br><span class="line">arm_ws/src$ mkdir -p ur5e_gripper_description/&#123;urdf,config,launch&#125;</span><br></pre></td></tr></table></figure>
+</li>
+<li><p><code>CMakeLists.txt</code> 加上 </p>
+<p><code>install(DIRECTORY urdf config launch DESTINATION share/${PROJECT_NAME})</code></p>
+</li>
+<li><p><code>package.xml</code> 加上</p>
+<figure class="highlight plaintext"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br></pre></td><td class="code"><pre><span class="line">&lt;exec_depend&gt;ur_description&lt;/exec_depend&gt;</span><br><span class="line">&lt;exec_depend&gt;robotiq_description&lt;/exec_depend&gt;</span><br><span class="line">&lt;exec_depend&gt;xacro&lt;/exec_depend&gt;</span><br><span class="line">&lt;exec_depend&gt;ur_simulation_gz&lt;/exec_depend&gt;</span><br></pre></td></tr></table></figure>
+</li>
+<li><p>寫 <code>urdf/ur_gz.urdf.xacro</code></p>
+<ul>
+<li><p>複製 <code>/opt/ros/kilted/share/ur_simulation_gz/urdf/</code> 資料夾到 <code>ur5e_gripper_description/urdf</code></p>
+</li>
+<li><p>在 <code>&lt;xacro:include filename=&quot;$(find ur_simulation_gz)/urdf/ur_gz.ros2_control.xacro&quot; /&gt;</code> 後面新增</p>
+<figure class="highlight plaintext"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br></pre></td><td class="code"><pre><span class="line">&lt;xacro:include filename=&quot;$(find robotiq_description)/urdf/robotiq_2f_85_macro.urdf.xacro&quot;/&gt;</span><br><span class="line">&lt;xacro:include filename=&quot;$(find robotiq_description)/urdf/ur_to_robotiq_adapter.urdf.xacro&quot;/&gt;</span><br></pre></td></tr></table></figure></li>
+<li><p>在 <code>&lt;/xacro:ur_robot&gt;</code> 後面新增</p>
+<figure class="highlight plaintext"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br></pre></td><td class="code"><pre><span class="line">&lt;xacro:ur_to_robotiq prefix=&quot;&quot; parent=&quot;$(arg tf_prefix)tool0&quot; child=&quot;gripper_mount&quot;/&gt;</span><br><span class="line">&lt;xacro:robotiq_gripper name=&quot;RobotiqGripper&quot; prefix=&quot;&quot; parent=&quot;gripper_mount&quot;</span><br><span class="line">  sim_gazebo=&quot;$(arg sim_gazebo)&quot; use_fake_hardware=&quot;$(arg use_fake_hardware)&quot;&gt;</span><br><span class="line">  &lt;origin xyz=&quot;0 0 0&quot; rpy=&quot;0 0 0&quot;/&gt;</span><br><span class="line">&lt;/xacro:robotiq_gripper&gt;</span><br></pre></td></tr></table></figure>
+
+<ul>
+<li>xacro <code>ur_to_robotiq</code> (轉接層)是利用<a target="_blank" rel="noopener" href="https://github.com/PickNikRobotics/ros2_robotiq_gripper/blob/main/robotiq_description/urdf/ur_to_robotiq_adapter.urdf.xacro">夾爪端</a> 宣告的 parent 和 child 變數<ul>
+<li>parent 是根據<a target="_blank" rel="noopener" href="https://github.com/UniversalRobots/Universal_Robots_ROS2_Description/blob/rolling/urdf/ur_macro.xacro">手臂端 xacro</a> 宣告的 <code>tool0</code></li>
+<li>child 名稱 <code>gripper_mount</code>，這是我自己的命名，下一步連接夾爪要引用同一個名字 <code>gripper_mount</code></li>
+<li><code>&lt;joint name=&quot;${prefix}ur_to_robotiq_joint&quot; type=&quot;fixed&quot;&gt;</code> 這一行已經宣告用 fixed 型態關節來連接手臂</li>
+</ul>
+</li>
+<li>xacro <code>robotiq_gripper</code> 是對應<a target="_blank" rel="noopener" href="https://github.com/PickNikRobotics/ros2_robotiq_gripper/blob/main/robotiq_description/urdf/robotiq_2f_85_macro.urdf.xacro">夾爪端 xacro</a> 宣告的 parent 變數，<code>&lt;joint name=&quot;${prefix}robotiq_85_base_joint&quot; type=&quot;fixed&quot;&gt;</code> 這一行已經宣告用 fixed 型態關節來連接夾爪</li>
+</ul>
+</li>
+<li><p>檢查 xacro 語法</p>
+<figure class="highlight plaintext"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br></pre></td><td class="code"><pre><span class="line">arm_ws$ colcon build --packages-select ur5e_gripper_description</span><br><span class="line"></span><br><span class="line">arm_ws$ source install/setup.bash</span><br><span class="line"></span><br><span class="line">arm_ws$ xacro $(ros2 pkg prefix ur5e_gripper_description)/share/ur5e_gripper_description/urdf/ur_gz.urdf.xacro ur_type:=ur5e name:=ur &gt; /tmp/t.urdf</span><br><span class="line"></span><br><span class="line">arm_ws$ check_urdf /tmp/t.urdf</span><br></pre></td></tr></table></figure></li>
+</ul>
+</li>
+<li><p>寫 <code>config/ur_controllers.yaml</code></p>
+<ul>
+<li><p>複製 <code>/opt/ros/kilted/share/ur_simulation_gz/config/ur_controllers.yaml</code></p>
+</li>
+<li><p>擷取 Robotiq 的設定，加到 <code>config/ur_controllers.yaml</code> 裡，最後的完整檔案內容：</p>
+<figure class="highlight plaintext"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br><span class="line">26</span><br><span class="line">27</span><br><span class="line">28</span><br><span class="line">29</span><br><span class="line">30</span><br><span class="line">31</span><br><span class="line">32</span><br><span class="line">33</span><br><span class="line">34</span><br><span class="line">35</span><br><span class="line">36</span><br><span class="line">37</span><br><span class="line">38</span><br><span class="line">39</span><br><span class="line">40</span><br><span class="line">41</span><br><span class="line">42</span><br><span class="line">43</span><br><span class="line">44</span><br><span class="line">45</span><br><span class="line">46</span><br><span class="line">47</span><br><span class="line">48</span><br><span class="line">49</span><br><span class="line">50</span><br><span class="line">51</span><br><span class="line">52</span><br><span class="line">53</span><br><span class="line">54</span><br><span class="line">55</span><br><span class="line">56</span><br><span class="line">57</span><br><span class="line">58</span><br><span class="line">59</span><br><span class="line">60</span><br><span class="line">61</span><br><span class="line">62</span><br><span class="line">63</span><br><span class="line">64</span><br><span class="line">65</span><br><span class="line">66</span><br><span class="line">67</span><br><span class="line">68</span><br><span class="line">69</span><br><span class="line">70</span><br><span class="line">71</span><br><span class="line">72</span><br><span class="line">73</span><br><span class="line">74</span><br><span class="line">75</span><br><span class="line">76</span><br><span class="line">77</span><br><span class="line">78</span><br><span class="line">79</span><br><span class="line">80</span><br><span class="line">81</span><br><span class="line">82</span><br><span class="line">83</span><br><span class="line">84</span><br><span class="line">85</span><br><span class="line">86</span><br><span class="line">87</span><br><span class="line">88</span><br><span class="line">89</span><br><span class="line">90</span><br><span class="line">91</span><br><span class="line">92</span><br><span class="line">93</span><br><span class="line">94</span><br><span class="line">95</span><br><span class="line">96</span><br><span class="line">97</span><br><span class="line">98</span><br><span class="line">99</span><br><span class="line">100</span><br><span class="line">101</span><br><span class="line">102</span><br><span class="line">103</span><br><span class="line">104</span><br><span class="line">105</span><br><span class="line">106</span><br><span class="line">107</span><br><span class="line">108</span><br><span class="line">109</span><br><span class="line">110</span><br><span class="line">111</span><br><span class="line">112</span><br><span class="line">113</span><br><span class="line">114</span><br><span class="line">115</span><br><span class="line">116</span><br><span class="line">117</span><br><span class="line">118</span><br><span class="line">119</span><br><span class="line">120</span><br><span class="line">121</span><br><span class="line">122</span><br><span class="line">123</span><br><span class="line">124</span><br><span class="line">125</span><br><span class="line">126</span><br><span class="line">127</span><br><span class="line">128</span><br></pre></td><td class="code"><pre><span class="line">controller_manager:</span><br><span class="line">  ros__parameters:</span><br><span class="line">    update_rate: 500  # Hz</span><br><span class="line"></span><br><span class="line">    joint_state_broadcaster:</span><br><span class="line">      type: joint_state_broadcaster/JointStateBroadcaster</span><br><span class="line"></span><br><span class="line">    io_and_status_controller:</span><br><span class="line">      type: ur_controllers/GPIOController</span><br><span class="line"></span><br><span class="line">    speed_scaling_state_broadcaster:</span><br><span class="line">      type: ur_controllers/SpeedScalingStateBroadcaster</span><br><span class="line"></span><br><span class="line">    joint_trajectory_controller:</span><br><span class="line">      type: joint_trajectory_controller/JointTrajectoryController</span><br><span class="line"></span><br><span class="line">    scaled_joint_trajectory_controller:</span><br><span class="line">      type: ur_controllers/ScaledJointTrajectoryController</span><br><span class="line"></span><br><span class="line">    forward_velocity_controller:</span><br><span class="line">      type: velocity_controllers/JointGroupVelocityController</span><br><span class="line"></span><br><span class="line">    forward_position_controller:</span><br><span class="line">      type: position_controllers/JointGroupPositionController</span><br><span class="line">    </span><br><span class="line">    # 夾爪</span><br><span class="line">    robotiq_gripper_controller:</span><br><span class="line">      type: parallel_gripper_action_controller/GripperActionController</span><br><span class="line"></span><br><span class="line"></span><br><span class="line">speed_scaling_state_broadcaster:</span><br><span class="line">  ros__parameters:</span><br><span class="line">    state_publish_rate: 100.0</span><br><span class="line"></span><br><span class="line">joint_trajectory_controller:</span><br><span class="line">  ros__parameters:</span><br><span class="line">    joints:</span><br><span class="line">      - shoulder_pan_joint</span><br><span class="line">      - shoulder_lift_joint</span><br><span class="line">      - elbow_joint</span><br><span class="line">      - wrist_1_joint</span><br><span class="line">      - wrist_2_joint</span><br><span class="line">      - wrist_3_joint</span><br><span class="line">    command_interfaces:</span><br><span class="line">      - position</span><br><span class="line">    state_interfaces:</span><br><span class="line">      - position</span><br><span class="line">      - velocity</span><br><span class="line">    state_publish_rate: 100.0</span><br><span class="line">    action_monitor_rate: 20.0</span><br><span class="line">    allow_partial_joints_goal: false</span><br><span class="line">    constraints:</span><br><span class="line">      stopped_velocity_tolerance: 0.2</span><br><span class="line">      goal_time: 0.0</span><br><span class="line">      shoulder_pan_joint: &#123; trajectory: 0.2, goal: 0.1 &#125;</span><br><span class="line">      shoulder_lift_joint: &#123; trajectory: 0.2, goal: 0.1 &#125;</span><br><span class="line">      elbow_joint: &#123; trajectory: 0.2, goal: 0.1 &#125;</span><br><span class="line">      wrist_1_joint: &#123; trajectory: 0.2, goal: 0.1 &#125;</span><br><span class="line">      wrist_2_joint: &#123; trajectory: 0.2, goal: 0.1 &#125;</span><br><span class="line">      wrist_3_joint: &#123; trajectory: 0.2, goal: 0.1 &#125;</span><br><span class="line"></span><br><span class="line"></span><br><span class="line">scaled_joint_trajectory_controller:</span><br><span class="line">  ros__parameters:</span><br><span class="line">    joints:</span><br><span class="line">      - shoulder_pan_joint</span><br><span class="line">      - shoulder_lift_joint</span><br><span class="line">      - elbow_joint</span><br><span class="line">      - wrist_1_joint</span><br><span class="line">      - wrist_2_joint</span><br><span class="line">      - wrist_3_joint</span><br><span class="line">    command_interfaces:</span><br><span class="line">      - position</span><br><span class="line">    state_interfaces:</span><br><span class="line">      - position</span><br><span class="line">      - velocity</span><br><span class="line">    speed_scaling_interface_name: &quot;&quot;</span><br><span class="line">    state_publish_rate: 100.0</span><br><span class="line">    action_monitor_rate: 20.0</span><br><span class="line">    allow_partial_joints_goal: false</span><br><span class="line">    constraints:</span><br><span class="line">      stopped_velocity_tolerance: 0.2</span><br><span class="line">      goal_time: 0.0</span><br><span class="line">      shoulder_pan_joint: &#123; trajectory: 0.2, goal: 0.1 &#125;</span><br><span class="line">      shoulder_lift_joint: &#123; trajectory: 0.2, goal: 0.1 &#125;</span><br><span class="line">      elbow_joint: &#123; trajectory: 0.2, goal: 0.1 &#125;</span><br><span class="line">      wrist_1_joint: &#123; trajectory: 0.2, goal: 0.1 &#125;</span><br><span class="line">      wrist_2_joint: &#123; trajectory: 0.2, goal: 0.1 &#125;</span><br><span class="line">      wrist_3_joint: &#123; trajectory: 0.2, goal: 0.1 &#125;</span><br><span class="line"></span><br><span class="line">forward_velocity_controller:</span><br><span class="line">  ros__parameters:</span><br><span class="line">    joints:</span><br><span class="line">      - shoulder_pan_joint</span><br><span class="line">      - shoulder_lift_joint</span><br><span class="line">      - elbow_joint</span><br><span class="line">      - wrist_1_joint</span><br><span class="line">      - wrist_2_joint</span><br><span class="line">      - wrist_3_joint</span><br><span class="line">    interface_name: velocity</span><br><span class="line"></span><br><span class="line">forward_position_controller:</span><br><span class="line">  ros__parameters:</span><br><span class="line">    joints:</span><br><span class="line">      - shoulder_pan_joint</span><br><span class="line">      - shoulder_lift_joint</span><br><span class="line">      - elbow_joint</span><br><span class="line">      - wrist_1_joint</span><br><span class="line">      - wrist_2_joint</span><br><span class="line">      - wrist_3_joint</span><br><span class="line"></span><br><span class="line">robotiq_gripper_controller:</span><br><span class="line">  ros__parameters:</span><br><span class="line">    joint: robotiq_85_left_knuckle_joint</span><br><span class="line"></span><br><span class="line">    # # Enable effort control (replacement for use_effort_interface)</span><br><span class="line">    # max_effort_interface: &quot;robotiq_85_left_knuckle_joint/effort&quot;</span><br><span class="line">    # max_effort: 50.0   # TODO tune</span><br><span class="line"></span><br><span class="line">    # # Enable velocity/speed control (replacement for use_speed_interface)</span><br><span class="line">    # max_velocity_interface: &quot;robotiq_85_left_knuckle_joint/velocity&quot;</span><br><span class="line">    # max_velocity: 0.5    # TODO tune</span><br><span class="line"></span><br><span class="line">    # Optional (recommended)</span><br><span class="line">    state_interfaces: [&quot;position&quot;, &quot;velocity&quot;]</span><br><span class="line">    allow_stalling: true</span><br><span class="line">    stall_timeout: 0.05</span><br><span class="line">    goal_tolerance: 0.02</span><br></pre></td></tr></table></figure>
+
+<ul>
+<li>同一個 YAML 檔裡 controller_manager 只能出現一次（重複鍵會被後者覆蓋）</li>
+</ul>
+</li>
+</ul>
+</li>
+<li><p>指定 Gazebo 的物理引擎</p>
+<ul>
+<li>解決錯誤訊息 <code>[error] [Physics.cc:1926] Attempting to create a mimic constraint for joint [robotiq_85_left_inner_knuckle_joint] but the chosen physics engine does not support mimic constraints, so no constraint will be created.</code><ul>
+<li><p><code>robotiq_85_left_inner_knuckle_joint</code> 關節在 URDF 裡用 <code>&lt;mimic&gt;</code> 跟著主關節 <code>robotiq_85_left_knuckle_joint</code> 連動</p>
+</li>
+<li><p>用<a target="_blank" rel="noopener" href="https://github.com/gazebosim/gz-sim/blob/main/examples/worlds/empty.sdf">官方 SDF（world 檔）</a> 來做修改，<br>找到 plugin <code>gz-sim-physics-system</code> 這一段落，指定使用 <code>gz-physics-bullet-featherstone-plugin</code> 物理引擎</p>
+<figure class="highlight plaintext"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br></pre></td><td class="code"><pre><span class="line">&lt;plugin</span><br><span class="line">  filename=&quot;gz-sim-physics-system&quot;</span><br><span class="line">  name=&quot;gz::sim::systems::Physics&quot;&gt;</span><br><span class="line">  &lt;engine&gt;</span><br><span class="line">    &lt;filename&gt;gz-physics-bullet-featherstone-plugin&lt;/filename&gt;</span><br><span class="line">  &lt;/engine&gt;</span><br><span class="line">&lt;/plugin&gt;</span><br></pre></td></tr></table></figure></li>
+</ul>
+</li>
+</ul>
+</li>
+<li><p>寫 <code>ur5e_gripper_sim.launch.py</code>，來開啟 Rviz 和 Gazebo 來觀看 UR5e 手臂接上夾爪的模樣</p>
+<figure class="highlight plaintext"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br><span class="line">26</span><br><span class="line">27</span><br><span class="line">28</span><br><span class="line">29</span><br><span class="line">30</span><br><span class="line">31</span><br><span class="line">32</span><br><span class="line">33</span><br><span class="line">34</span><br><span class="line">35</span><br><span class="line">36</span><br><span class="line">37</span><br><span class="line">38</span><br><span class="line">39</span><br><span class="line">40</span><br><span class="line">41</span><br><span class="line">42</span><br><span class="line">43</span><br><span class="line">44</span><br><span class="line">45</span><br><span class="line">46</span><br><span class="line">47</span><br><span class="line">48</span><br><span class="line">49</span><br><span class="line">50</span><br><span class="line">51</span><br><span class="line">52</span><br><span class="line">53</span><br><span class="line">54</span><br><span class="line">55</span><br><span class="line">56</span><br><span class="line">57</span><br><span class="line">58</span><br><span class="line">59</span><br></pre></td><td class="code"><pre><span class="line">import os</span><br><span class="line"></span><br><span class="line">from ament_index_python.packages import get_package_prefix</span><br><span class="line">from launch import LaunchDescription</span><br><span class="line">from launch.actions import IncludeLaunchDescription, SetEnvironmentVariable</span><br><span class="line">from launch.launch_description_sources import PythonLaunchDescriptionSource</span><br><span class="line">from launch.substitutions import PathJoinSubstitution</span><br><span class="line">from launch_ros.actions import Node</span><br><span class="line">from launch_ros.substitutions import FindPackageShare</span><br><span class="line"></span><br><span class="line"></span><br><span class="line">def generate_launch_description():</span><br><span class="line">    pkg = FindPackageShare(&quot;ur5e_gripper_description&quot;)</span><br><span class="line"></span><br><span class="line">    # Let the gazebo can find the mesh of the gripper</span><br><span class="line">    robotiq_share = os.path.join(get_package_prefix(&quot;robotiq_description&quot;), &quot;share&quot;)</span><br><span class="line">    ur_share = os.path.join(get_package_prefix(&quot;ur_description&quot;), &quot;share&quot;)</span><br><span class="line">    set_gz_path = SetEnvironmentVariable(</span><br><span class="line">        &quot;GZ_SIM_RESOURCE_PATH&quot;,</span><br><span class="line">        robotiq_share</span><br><span class="line">        + &quot;:&quot;</span><br><span class="line">        + ur_share</span><br><span class="line">        + &quot;:&quot;</span><br><span class="line">        + os.environ.get(&quot;GZ_SIM_RESOURCE_PATH&quot;, &quot;&quot;),</span><br><span class="line">    )</span><br><span class="line"></span><br><span class="line">    sim = IncludeLaunchDescription(</span><br><span class="line">        PythonLaunchDescriptionSource(</span><br><span class="line">            PathJoinSubstitution(</span><br><span class="line">                [</span><br><span class="line">                    FindPackageShare(&quot;ur_simulation_gz&quot;),</span><br><span class="line">                    &quot;launch&quot;,</span><br><span class="line">                    &quot;ur_sim_control.launch.py&quot;,</span><br><span class="line">                ]</span><br><span class="line">            )</span><br><span class="line">        ),</span><br><span class="line">        launch_arguments=&#123;</span><br><span class="line">            &quot;ur_type&quot;: &quot;ur5e&quot;,</span><br><span class="line">            &quot;description_file&quot;: PathJoinSubstitution([pkg, &quot;urdf&quot;, &quot;ur_gz.urdf.xacro&quot;]),</span><br><span class="line">            &quot;controllers_file&quot;: PathJoinSubstitution(</span><br><span class="line">                [pkg, &quot;config&quot;, &quot;ur_controllers.yaml&quot;]</span><br><span class="line">            ),</span><br><span class="line">            &quot;launch_rviz&quot;: &quot;true&quot;,</span><br><span class="line">            &quot;world_file&quot;: PathJoinSubstitution([pkg, &quot;urdf&quot;, &quot;empty.sdf&quot;]),</span><br><span class="line">        &#125;.items(),</span><br><span class="line">    )</span><br><span class="line"></span><br><span class="line">    gripper_spawner = Node(</span><br><span class="line">        package=&quot;controller_manager&quot;,</span><br><span class="line">        executable=&quot;spawner&quot;,</span><br><span class="line">        arguments=[</span><br><span class="line">            &quot;robotiq_gripper_controller&quot;,</span><br><span class="line">            &quot;--controller-manager&quot;,</span><br><span class="line">            &quot;/controller_manager&quot;,</span><br><span class="line">        ],</span><br><span class="line">    )</span><br><span class="line"></span><br><span class="line">    return LaunchDescription([set_gz_path, sim, gripper_spawner])</span><br><span class="line"></span><br></pre></td></tr></table></figure>
+
+<ul>
+<li>夾爪URDF 裡的 mesh 路徑是 <code>model://robotiq_description/meshes/...</code>，Gazebo 靠 <code>GZ_SIM_RESOURCE_PATH</code> 去找 <code>model://</code> 實際路徑<ul>
+<li>將 <code>robotiq_description</code> 與 <code>ur_description</code> 各自的 share 目錄加入 <code>GZ_SIM_RESOURCE_PATH</code>，讓 <code>model://&lt;套件名&gt;/meshes/...</code> 能解析到 <code>&lt;share&gt;/&lt;套件名&gt;/meshes/...</code></li>
+<li>注意 set_gz_path 要放在 sim 前面<ul>
+<li>設定環境變數之後啟動的所有 action／process 程序都會繼承此環境變數</li>
+</ul>
+</li>
+<li>Linux 上，路徑清單用冒號分隔</li>
+</ul>
+</li>
+<li>我引用 <code>ur_simulation_gz</code> 的 <code>ur_sim_control.launch.py</code>，並用它宣告好的 <code>description_file</code>、<code>controllers_file</code>、<code>world_file</code> 三個參數，換成我的 xacro、yaml、sdf</li>
+<li>UR 官方 launch 只 spawn 它自己認得的：joint_state_broadcaster、手臂 controller 等，不認識我加入的夾爪 controller <code>robotiq_gripper_controller</code><ul>
+<li>所以需要建立 <code>gripper_spawner</code></li>
+<li>不然 <code>/robotiq_gripper_controller/gripper_cmd</code> action server 不存在</li>
+</ul>
+</li>
+</ul>
+</li>
+<li><p>編譯</p>
+<figure class="highlight plaintext"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br></pre></td><td class="code"><pre><span class="line">arm_ws$ colcon build --packages-select ur5e_gripper_description</span><br><span class="line">arm_ws$ source install/setup.bash</span><br><span class="line">arm_ws$ ros2 launch ur5e_gripper_description ur5e_gripper_sim.launch.py</span><br></pre></td></tr></table></figure>
+
+<p>會看到 RViz 和 Gazebo 啟動，兩個視窗都呈現裝上夾爪的機械手臂。</p>
+<p><img src="/2026/11/22/MoveIt-Gripper/arm_with_gripper.png" alt="UR5e with Robotiq 2F-85"></p>
+</li>
+</ul>
+<p>下回待續：給機械手臂接上夾爪(MoveIt 端)的設定。</p>
+
+    </div>
+
+    
+    
+    
+
+      <footer class="post-footer">
+          <div class="post-tags">
+              <a href="/tags/Gazebo/" rel="tag"># Gazebo</a>
+              <a href="/tags/MoveIt/" rel="tag"># MoveIt</a>
+              <a href="/tags/RViz/" rel="tag"># RViz</a>
+          </div>
+
+        
+
+
+        
+    <div class="post-nav">
+      <div class="post-nav-item">
+    <a href="/2026/11/16/MoveIt-Path-Planning/" rel="prev" title="MoveIt Path Planning">
+      <i class="fa fa-chevron-left"></i> MoveIt Path Planning
+    </a></div>
+      <div class="post-nav-item"></div>
+    </div>
+      </footer>
+    
+  </article>
+  
+  
+  
+
+
+
+          </div>
+          
+
+<script>
+  window.addEventListener('tabs:register', () => {
+    let { activeClass } = CONFIG.comments;
+    if (CONFIG.comments.storage) {
+      activeClass = localStorage.getItem('comments_active') || activeClass;
+    }
+    if (activeClass) {
+      let activeTab = document.querySelector(`a[href="#comment-${activeClass}"]`);
+      if (activeTab) {
+        activeTab.click();
+      }
+    }
+  });
+  if (CONFIG.comments.storage) {
+    window.addEventListener('tabs:click', event => {
+      if (!event.target.matches('.tabs-comment .tab-content .tab-pane')) return;
+      let commentClass = event.target.classList[1];
+      localStorage.setItem('comments_active', commentClass);
+    });
+  }
+</script>
+
+        </div>
+          
+  
+  <div class="toggle sidebar-toggle">
+    <span class="toggle-line toggle-line-first"></span>
+    <span class="toggle-line toggle-line-middle"></span>
+    <span class="toggle-line toggle-line-last"></span>
+  </div>
+
+  <aside class="sidebar">
+    <div class="sidebar-inner">
+
+      <ul class="sidebar-nav motion-element">
+        <li class="sidebar-nav-toc">
+          文章目錄
+        </li>
+        <li class="sidebar-nav-overview">
+          本站概要
+        </li>
+      </ul>
+
+      <!--noindex-->
+      <div class="post-toc-wrap sidebar-panel">
+          <div class="post-toc motion-element"><ol class="nav"><li class="nav-item nav-level-3"><a class="nav-link" href="#%E7%92%B0%E5%A2%83"><span class="nav-number">1.</span> <span class="nav-text">環境</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#%E8%B3%87%E6%96%99%E5%A4%BE%E8%A6%8F%E5%8A%83"><span class="nav-number">2.</span> <span class="nav-text">資料夾規劃</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#%E6%BA%96%E5%82%99%E5%A4%BE%E7%88%AA"><span class="nav-number">3.</span> <span class="nav-text">準備夾爪</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#%E7%B5%A6%E6%A9%9F%E6%A2%B0%E6%89%8B%E8%87%82%E6%8E%A5%E4%B8%8A%E5%A4%BE%E7%88%AA-Xacro-%E7%AB%AF%E3%80%81controller-%E7%AB%AF"><span class="nav-number">4.</span> <span class="nav-text">給機械手臂接上夾爪(Xacro 端、controller 端)</span></a></li></ol></div>
+      </div>
+      <!--/noindex-->
+
+      <div class="site-overview-wrap sidebar-panel">
+        <div class="site-author motion-element" itemprop="author" itemscope itemtype="http://schema.org/Person">
+  <p class="site-author-name" itemprop="name">Ann</p>
+  <div class="site-description" itemprop="description"></div>
+</div>
+<div class="site-state-wrap motion-element">
+  <nav class="site-state">
+      <div class="site-state-item site-state-posts">
+          <a href="/archives/">
+        
+          <span class="site-state-item-count">44</span>
+          <span class="site-state-item-name">文章</span>
+        </a>
+      </div>
+      <div class="site-state-item site-state-categories">
+            <a href="/categories/">
+        <span class="site-state-item-count">6</span>
+        <span class="site-state-item-name">分類</span></a>
+      </div>
+      <div class="site-state-item site-state-tags">
+            <a href="/tags/">
+        <span class="site-state-item-count">39</span>
+        <span class="site-state-item-name">標籤</span></a>
+      </div>
+  </nav>
+</div>
+
+
+
+      </div>
+
+    </div>
+  </aside>
+  <div id="sidebar-dimmer"></div>
+
+
+      </div>
+    </main>
+
+    <footer class="footer">
+      <div class="footer-inner">
+        
+
+        
+
+<div class="copyright">
+  
+  &copy; 
+  <span itemprop="copyrightYear">2026</span>
+  <span class="with-love">
+    <i class="fa fa-heart"></i>
+  </span>
+  <span class="author" itemprop="copyrightHolder">Ann</span>
+</div>
+  <div class="powered-by">由 <a href="https://hexo.io/" class="theme-link" rel="noopener" target="_blank">Hexo</a> & <a href="https://muse.theme-next.org/" class="theme-link" rel="noopener" target="_blank">NexT.Muse</a> 強力驅動
+  </div>
+
+        
+
+
+
+
+
+
+
+
+      </div>
+    </footer>
+  </div>
+
+  
+  <script src="/lib/anime.min.js"></script>
+  <script src="/lib/velocity/velocity.min.js"></script>
+  <script src="/lib/velocity/velocity.ui.min.js"></script>
+
+<script src="/js/utils.js"></script>
+
+<script src="/js/motion.js"></script>
+
+
+<script src="/js/schemes/muse.js"></script>
+
+
+<script src="/js/next-boot.js"></script>
+
+
+
+
+  
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+  
+
+  
+
+</body>
+</html>
