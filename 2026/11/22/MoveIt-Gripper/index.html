@@ -31,7 +31,7 @@
 <meta property="og:image" content="https://annsonic.github.io/2026/11/22/MoveIt-Gripper/for_testing_moveit.png">
 <meta property="og:image" content="https://annsonic.github.io/2026/11/22/MoveIt-Gripper/arm_with_gripper.png">
 <meta property="article:published_time" content="2026-11-22T08:45:11.000Z">
-<meta property="article:modified_time" content="2026-12-04T13:44:37.498Z">
+<meta property="article:modified_time" content="2026-12-04T13:45:19.311Z">
 <meta property="article:author" content="Ann">
 <meta property="article:tag" content="Gazebo">
 <meta property="article:tag" content="MoveIt">
@@ -187,7 +187,7 @@
                   <i class="far fa-calendar-check"></i>
                 </span>
                 <span class="post-meta-item-text">更新於</span>
-                <time title="修改時間：2026-12-04 21:44:37" itemprop="dateModified" datetime="2026-12-04T21:44:37+08:00">2026-12-04</time>
+                <time title="修改時間：2026-12-04 21:45:19" itemprop="dateModified" datetime="2026-12-04T21:45:19+08:00">2026-12-04</time>
               </span>
             <span class="post-meta-item">
               <span class="post-meta-item-icon">
@@ -362,7 +362,7 @@
 
 <ul>
 <li>夾爪URDF 裡的 mesh 路徑是 <code>model://robotiq_description/meshes/...</code>，Gazebo 靠 <code>GZ_SIM_RESOURCE_PATH</code> 去找 <code>model://</code> 實際路徑<ul>
-<li>將 <code>robotiq_description</code> 與 <code>ur_description</code> 各自的 share 目錄加入 <code>GZ_SIM_RESOURCE_PATH</code>，讓 <code>model://&lt;套件名&gt;/meshes/...</code> 能解析到 <code>&lt;share&gt;/&lt;套件名&gt;/meshes/...</code></li>
+<li>將 <code>robotiq_description</code> 與 <code>ur_description</code> 各自的 share 目錄加入 <code>GZ_SIM_RESOURCE_PATH</code>，讓 <code>model://&lt;套件名&gt;/meshes/...</code> 能解析到 <code>&lt;share&gt;/&lt;套件名&gt;/meshes/...</code> 路徑</li>
 <li>注意 set_gz_path 要放在 sim 前面<ul>
 <li>設定環境變數之後啟動的所有 action／process 程序都會繼承此環境變數</li>
 </ul>
@@ -409,7 +409,10 @@
     <a href="/2026/11/16/MoveIt-Path-Planning/" rel="prev" title="MoveIt Path Planning">
       <i class="fa fa-chevron-left"></i> MoveIt Path Planning
     </a></div>
-      <div class="post-nav-item"></div>
+      <div class="post-nav-item">
+    <a href="/2026/12/04/MoveIt-Gripper-part-2/" rel="next" title="MoveIt Gripper part 2">
+      MoveIt Gripper part 2 <i class="fa fa-chevron-right"></i>
+    </a></div>
     </div>
       </footer>
     
@@ -482,7 +485,7 @@
       <div class="site-state-item site-state-posts">
           <a href="/archives/">
         
-          <span class="site-state-item-count">44</span>
+          <span class="site-state-item-count">45</span>
           <span class="site-state-item-name">文章</span>
         </a>
       </div>
